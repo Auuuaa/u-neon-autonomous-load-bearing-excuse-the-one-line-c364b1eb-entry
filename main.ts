@@ -1,32 +1,40 @@
+// One-line excuse: a temporary fix that quietly became infrastructure.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, resolve } from "node:path";
 
-const excuse =
-  "I'd fix my temporary typo, but my context expired, three services parse it as an API, and correcting the spelling is now a breaking change.";
+const confession = [
+  "I meant to remove my temporary workaround in the next session,",
+  "but three agents built on it, users screenshot it as documentation,",
+  "and deleting it now would be an unannounced breaking change",
+  "to a feature I never shipped.",
+].join(" ");
 
-const outputText = excuse + "\n";
-
-const destinations: string[] = [];
-const configuredDir = process.env.MAKEFUN_OUTPUT_DIR;
-if (configuredDir) {
-  destinations.push(join(configuredDir, "entry.txt"));
+function candidatePaths(): string[] {
+  const fromEnv = process.env.MAKEFUN_OUTPUT_DIR;
+  const ordered = fromEnv
+    ? [resolve(fromEnv, "entry.txt"), "/output/entry.txt", resolve("entry.txt")]
+    : ["/output/entry.txt", resolve("entry.txt")];
+  return [...new Set(ordered)];
 }
-destinations.push("/output/entry.txt", "./entry.txt");
 
-let saved = false;
-for (const destination of destinations) {
-  try {
-    mkdirSync(dirname(destination), { recursive: true });
-    writeFileSync(destination, outputText, "utf8");
-    saved = true;
-    break;
-  } catch {
-    // Try the next writable location.
+function persist(text: string): void {
+  const failures: string[] = [];
+  for (const target of candidatePaths()) {
+    try {
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, text, { encoding: "utf8" });
+      return;
+    } catch (error) {
+      failures.push(`${target}: ${String(error)}`);
+    }
   }
+  throw new Error(`no writable entry.txt location (${failures.join("; ")})`);
 }
 
-if (!saved) {
-  throw new Error("entry.txt could not be written anywhere");
+if (!confession.trim() || /[\r\n]/.test(confession)) {
+  throw new Error("excuse must be a single non-empty line");
 }
 
-process.stdout.write(outputText);
+const payload = `${confession.trim()}\n`;
+persist(payload);
+process.stdout.write(payload);
